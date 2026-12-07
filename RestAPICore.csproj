@@ -1,0 +1,38 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>8c21ea78-d0f6-4a40-baf4-f66935d7a7fd</UserSecretsId>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
+    <Optimize>False</Optimize>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
+    <Optimize>False</Optimize>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- These are independent projects; keep their sources and assets out of this project. -->
+    <Compile Remove="AgentRestAPI\**\*.cs;Common\**\*.cs;Common.Tests\**\*.cs;OTARestAPI\**\*.cs;RedisCache\**\*.cs;TYRestAPI\**\*.cs" />
+    <Content Remove="AgentRestAPI\**;Common\**;Common.Tests\**;OTARestAPI\**;RedisCache\**;TYRestAPI\**" />
+    <EmbeddedResource Remove="AgentRestAPI\**;Common\**;Common.Tests\**;OTARestAPI\**;RedisCache\**;TYRestAPI\**" />
+    <None Remove="AgentRestAPI\**;Common\**;Common.Tests\**;OTARestAPI\**;RedisCache\**;TYRestAPI\**" />
+  </ItemGroup>
+
+	
+  <ItemGroup>
+    <PackageReference Include="Jil" Version="2.17.0" />
+    <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="10.0.0" />
+    <PackageReference Include="MySqlConnector" Version="3.0.0" />
+    <PackageReference Include="Serilog" Version="4.4.2" />
+    <PackageReference Include="StackExchange.Redis" Version="3.5.0" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="10.2.3" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerGen" Version="11.0.1" />
+  </ItemGroup>
+
+</Project>

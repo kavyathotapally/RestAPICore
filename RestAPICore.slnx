@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".gitignore" />
+  </Folder>
+  <Project Path="AgentRestAPI/AgentRestAPI.csproj" />
+  <Project Path="Common.Tests/Common.Tests.csproj" />
+  <Project Path="Common/Common.csproj" />
+  <Project Path="OTARestAPI/OTARestAPI.csproj" />
+  <Project Path="RedisCache/RedisCache.csproj" />
+  <Project Path="TYRestAPI/TYRestAPI.csproj" />
+</Solution>
