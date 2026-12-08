@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+﻿using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace Common.Token
@@ -6,6 +7,36 @@ namespace Common.Token
 {
     public class AccessToken
     {
+        private const string DELIM = "|";
+        private const string SECONDARY_DELIM = " ";
+
+        private const string SPECIAL_CLIENT_ID = "333-S";
+        private const string DATE_FORMAT = "yyyyMMddHHmm";
+
+        private readonly TimeProvider timeProvider;
+        private readonly string tokenSecret;
+
+        private string clientHash = string.Empty;
+
+        public string clientId { get; private set; } = string.Empty;
+        public string userId { get; private set; } = string.Empty;
+        public string permsCode { get; private set; } = string.Empty;
+        public DateTime dtExpiry { get; private set; }
+
+        public string? username { get; private set; }
+        public string? mobileNo { get; private set; }
+        public string? platform { get; private set; }
+
+        public string tySource { get; private set; } = string.Empty;
+        public int tySourceVersion { get; private set; }
+        public string tySessionId { get; private set; } = string.Empty;
+
+        private AccessToken(string tokenSecret, TimeProvider timeProvider)
+        {
+            this.timeProvider = timeProvider;
+            this.tokenSecret = tokenSecret;
+        }
+
 
         public static AccessToken check(string inputAccessToken, string tokenSecret)
         {
@@ -14,17 +45,14 @@ namespace Common.Token
 
         internal static AccessToken check(string inputAccessToken, string tokenSecret, TimeProvider timeProvider)
         {
-            AccessToken accessToken = new AccessToken(inputAccessToken, tokenSecret, timeProvider);
+            AccessToken accessToken = new AccessToken(tokenSecret, timeProvider);
+            accessToken.readAccessToken(inputAccessToken);
 
             if (!accessToken.checkValidity())
-            {
                 throw new Exception("Invalid Access Token");
-            }
 
             if (!accessToken.checkExpiry())
-            {
                 throw new Exception("Access Token Expired");
-            }
 
             return accessToken;
         }
@@ -36,55 +64,33 @@ namespace Common.Token
 
         internal static AccessToken Create(string clientId, string tokenSecret, int expiryMinutes, string userId, string permsCode, TimeProvider timeProvider)
         {
-            return new AccessToken(clientId, tokenSecret, expiryMinutes, userId, permsCode, timeProvider);
+            ArgumentException.ThrowIfNullOrWhiteSpace(clientId);
+            ArgumentException.ThrowIfNullOrWhiteSpace(tokenSecret);
+            ArgumentNullException.ThrowIfNull(userId);
+            ArgumentNullException.ThrowIfNull(permsCode);
+            ArgumentNullException.ThrowIfNull(timeProvider);
+
+            if (expiryMinutes <= 0)
+                throw new ArgumentOutOfRangeException(nameof(expiryMinutes));
+
+            return new AccessToken(tokenSecret, timeProvider)
+            {
+                clientId = clientId,
+                userId = userId,
+                permsCode = permsCode,
+                dtExpiry = Utils.getCurrentIstTime(timeProvider)
+                    .AddMinutes(expiryMinutes)
+            };
         }
-
-
-        private readonly TimeProvider timeProvider;
-        private const string DELIM = "|";
-        private const string SECONDARY_DELIM = " ";
-        private string tokenSecret;
-        private string clientHash;
-        public string clientId { get; private set; }
-        public DateTime dtExpiry { get; private set; }
-        public string userId { get; private set; }
-        public string permsCode { get; private set; }
-
-        // wallet user details
-        public string? username { get; private set; }
-        public string? mobileNo { get; private set; }
-        public string? platform { get; private set; }
-
-        public string tySource { get; private set; } = "";
-        public int tySourceVersion { get; private set; } = 0;
-        public string tySessionId { get; private set; } = "";
-
-        private AccessToken(string accessToken, string tokenSecret, TimeProvider timeProvider)
-        {
-            this.timeProvider = timeProvider;
-            this.tokenSecret = tokenSecret;
-            this.readAccessToken(accessToken);
-        }
-
-        private AccessToken(string clientId, string tokenSecret, int expiryMinutes, string userId, string permsCode, TimeProvider timeProvider)
-        {
-            this.timeProvider = timeProvider;
-            this.clientId = clientId;
-            this.tokenSecret = tokenSecret;
-            this.userId = userId;
-            this.permsCode = permsCode;
-            this.dtExpiry = Utils.getCurrentIstTime(timeProvider) + new TimeSpan(0, expiryMinutes, 0);
-        }
-
-
 
         public string getValue()
         {
             string clientHash = this.generateClientHash();
+
             string[] accessTokenParts = {
                 clientHash
                 ,this.clientId
-                ,this.dtExpiry.ToString("yyyyMMddHHmm")
+                ,this.dtExpiry.ToString(DATE_FORMAT)
                 ,this.userId
                 ,this.permsCode
             };
@@ -93,7 +99,7 @@ namespace Common.Token
 
         private bool checkExpiry()
         {
-            if (this.clientId == "333-S")
+            if (this.clientId == SPECIAL_CLIENT_ID)
             {
                 return true;
             }
@@ -103,73 +109,98 @@ namespace Common.Token
 
         private bool checkValidity()
         {
-            string outputHash = this.generateClientHash();
-            return outputHash == this.clientHash;
+            string expectedHash = this.generateClientHash();
+            byte[] expected = Encoding.ASCII.GetBytes(expectedHash);
+            byte[] actual = Encoding.ASCII.GetBytes(this.clientHash);
+
+            return actual.Length == expected.Length &&
+                CryptographicOperations.FixedTimeEquals(
+                    actual,
+                    expected);
         }
         private void readAccessToken(string accessToken)
         {
             string[] accessTokenParts = accessToken.Split(DELIM.ToArray());
-            if (accessTokenParts.Length > 4)
-            {
-                this.clientHash = accessTokenParts[0];
-                this.clientId = accessTokenParts[1];
-                string strExpiry = accessTokenParts[2];
-                int yyyy = Convert.ToInt32(strExpiry.Substring(0, 4));
-                int MM = Convert.ToInt32(strExpiry.Substring(4, 2));
-                int dd = Convert.ToInt32(strExpiry.Substring(6, 2));
-                int HH = Convert.ToInt32(strExpiry.Substring(8, 2));
-                int mm = Convert.ToInt32(strExpiry.Substring(10, 2));
-
-                this.dtExpiry = new DateTime(yyyy, MM, dd, HH, mm, 0);
-                this.userId = accessTokenParts[3];
-                this.permsCode = accessTokenParts[4];
-                try
-                {
-                    if (this.clientId == "333-S")
-                    {
-                        string[] tySourceDetailsArr = this.userId.Split(SECONDARY_DELIM.ToArray());
-                        if (tySourceDetailsArr.Length == 1)
-                        {
-                            this.tySource = tySourceDetailsArr[0];
-                        }
-                        else if (tySourceDetailsArr.Length == 2)
-                        {
-                            this.tySource = tySourceDetailsArr[0];
-                            this.tySessionId = tySourceDetailsArr[1];
-                        }
-                        else if (tySourceDetailsArr.Length == 3)
-                        {
-                            this.tySource = tySourceDetailsArr[0];
-                            if (!String.IsNullOrEmpty(tySourceDetailsArr[1]))
-                            {
-                                this.tySourceVersion = Convert.ToInt32(tySourceDetailsArr[1]);
-                            }
-                            this.tySessionId = tySourceDetailsArr[2];
-                        }
-                    }
-                }
-                catch (Exception)
-                { }
-
-                // for wallet username and mobile number
-                string? mnumber = accessTokenParts.ElementAtOrDefault(5);
-                string? uname = accessTokenParts.ElementAtOrDefault(6);
-                string? platform = accessTokenParts.ElementAtOrDefault(7);
-                this.username = String.IsNullOrEmpty(uname) ? "" : uname;
-                this.mobileNo = String.IsNullOrEmpty(mnumber) ? "" : mnumber;
-                this.platform = String.IsNullOrEmpty(platform) ? "TY" : platform;
-            }
-            else
-            {
+            if (accessTokenParts.Length < 5)
                 throw new Exception("Invalid Access Token");
+
+            this.clientHash = accessTokenParts[0];
+            this.clientId = accessTokenParts[1];
+            string strExpiry = accessTokenParts[2];
+
+            if (!DateTime.TryParseExact(
+                strExpiry,
+                DATE_FORMAT,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out DateTime expiry))
+            {
+                throw new Exception("Invalid Access Token Expiry");
+            }
+            this.dtExpiry = expiry;
+            this.userId = accessTokenParts[3];
+            this.permsCode = accessTokenParts[4];
+
+            if (clientId == SPECIAL_CLIENT_ID)
+                ReadTySource();
+
+            // for wallet username and mobile number
+            string? mnumber = accessTokenParts.ElementAtOrDefault(5);
+            string? uname = accessTokenParts.ElementAtOrDefault(6);
+            string? platform = accessTokenParts.ElementAtOrDefault(7);
+            this.username = String.IsNullOrEmpty(uname) ? "" : uname;
+            this.mobileNo = String.IsNullOrEmpty(mnumber) ? "" : mnumber;
+            this.platform = String.IsNullOrEmpty(platform) ? "TY" : platform;
+        }
+
+        private void ReadTySource()
+        {
+            try
+            {
+                string[] details = userId.Split(
+                SECONDARY_DELIM,
+                StringSplitOptions.None);
+
+                tySource = details[0];
+
+                if (details.Length == 2)
+                {
+                    tySessionId = details[1];
+                }
+                else if (details.Length >= 3)
+                {
+                    if (!string.IsNullOrEmpty(details[1]))
+                    {
+                        int.TryParse(
+                            details[1],
+                            NumberStyles.Integer,
+                            CultureInfo.InvariantCulture,
+                            out int version);
+
+                        tySourceVersion = version;
+                    }
+
+                    tySessionId = string.Join(
+                        SECONDARY_DELIM,
+                        details,
+                        2,
+                        details.Length - 2);
+                }
+            }
+            catch
+            {
+                this.tySource = string.Empty;
+                this.tySessionId = string.Empty;
+                this.tySourceVersion = 0;
             }
         }
+
 
         private string generateClientHash()
         {
             string[] payloadParts = {
                 this.clientId
-                ,this.dtExpiry.ToString("yyyyMMddHHmm")
+                ,this.dtExpiry.ToString(DATE_FORMAT)
                 ,this.userId
                 ,this.permsCode
                 ,this.tokenSecret

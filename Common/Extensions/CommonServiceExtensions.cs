@@ -9,6 +9,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
+using Providers.Extensions;
 using RedisCache.Redis;
 using Serilog;
 
@@ -74,6 +75,8 @@ public static class CommonServiceExtensions
         services.AddScoped<CacheService>();
         services.AddScoped<GDSDBRepository>();
         services.AddSingleton<RedisFactory>();
+
+        services.AddProviderServices(configuration);
 
         return services;
     }

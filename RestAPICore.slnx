@@ -6,6 +6,7 @@
   <Project Path="Common.Tests/Common.Tests.csproj" />
   <Project Path="Common/Common.csproj" />
   <Project Path="OTARestAPI/OTARestAPI.csproj" />
+  <Project Path="Providers/Providers.csproj" Id="86b07996-96ff-4ae0-84b1-5f2b82511361" />
   <Project Path="RedisCache/RedisCache.csproj" />
   <Project Path="TYRestAPI/TYRestAPI.csproj" />
 </Solution>

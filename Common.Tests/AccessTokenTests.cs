@@ -7,21 +7,37 @@ namespace Common.Tests.Token
     public class AccessTokenTests
     {
         private readonly string secret = "test-secret";
+        private readonly FakeTimeProvider timeProvider = new FakeTimeProvider();
 
-        // Test 1: Verify that Create() returns an object
         [Fact]
-        public void Test_CreateAccessToken()
+        public void Test_CreateRejectsInvalidArguments()
+        {
+            Assert.Throws<ArgumentException>(() =>
+                AccessToken.Create("", secret, 30, "1001", "ADMIN", timeProvider));
+            Assert.Throws<ArgumentException>(() =>
+                AccessToken.Create("123-S", "", 30, "1001", "ADMIN", timeProvider));
+            Assert.Throws<ArgumentNullException>(() =>
+                AccessToken.Create("123-S", secret, 30, null!, "ADMIN", timeProvider));
+            Assert.Throws<ArgumentNullException>(() =>
+                AccessToken.Create("123-S", secret, 30, "1001", null!, timeProvider));
+            Assert.Throws<ArgumentNullException>(() =>
+                AccessToken.Create("123-S", secret, 30, "1001", "ADMIN", null!));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                AccessToken.Create("123-S", secret, 0, "1001", "ADMIN", timeProvider));
+        }
+
+        [Fact]
+        public void Test_GenerateToken()
         {
             // Arrange
             string clientId = "123-S";
             string userId = "1001";
             string permsCode = "ADMIN";
-            DateTimeOffset fixedUtcNow = new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
-            FakeTimeProvider timeProvider = new FakeTimeProvider(fixedUtcNow);
-            DateTime expectedExpiry = fixedUtcNow.UtcDateTime
+            DateTime istDateTime = timeProvider.GetUtcNow().UtcDateTime
                 .AddHours(5)
-                .AddMinutes(30)
                 .AddMinutes(30);
+
+            DateTime expectedExpiry = istDateTime.AddMinutes(30);
 
             // Act
             AccessToken result = AccessToken.Create(
@@ -32,8 +48,7 @@ namespace Common.Tests.Token
                 permsCode,
                 timeProvider
             );
-
-
+            string token = result.getValue();
 
             // Assert
             Assert.NotNull(result);
@@ -41,38 +56,8 @@ namespace Common.Tests.Token
             Assert.Equal(userId, result.userId);
             Assert.Equal(permsCode, result.permsCode);
             Assert.Equal(expectedExpiry, result.dtExpiry);
+            Assert.Equal("F2C86E7F707793F5BF7ED35AADC82417|123-S|202612021600|1001|ADMIN", token);
 
-        }
-
-        // Test 5: Verify getValue() output
-        [Fact]
-        public void Test_GetValue()
-        {
-            // Arrange
-            string clientId = "123-S";
-            string userId = "1001";
-            string permsCode = "ADMIN";
-            DateTimeOffset fixedUtcNow = new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
-            FakeTimeProvider timeProvider = new FakeTimeProvider(fixedUtcNow);
-            DateTime expectedExpiry = fixedUtcNow.UtcDateTime
-                .AddHours(5)
-                .AddMinutes(30)
-                .AddMinutes(30);
-
-            AccessToken token = AccessToken.Create(
-                clientId,
-                secret,
-                30,
-                userId,
-                permsCode,
-                timeProvider
-            );
-
-            // Act
-            string result = token.getValue();
-
-            // Assert
-            Assert.Equal("F2C86E7F707793F5BF7ED35AADC82417|123-S|202612021600|1001|ADMIN", result);
         }
 
         // Test 6: Verify MD5 hash
@@ -93,23 +78,22 @@ namespace Common.Tests.Token
 
 
         [Theory]
-        [InlineData("F2C86E7F707793F5BF7ED35AADC82417|123-S|202612021600|1001|ADMIN", "123-S", "1001", "ADMIN", "", "", "TY", "", "", 0, true)]
-        [InlineData("F2C86E7F707793F5BF7ED35AADC82417|123-S|202612021600|1001|ADMIN|963696635|name", "123-S", "1001", "ADMIN", "963696635", "name", "TY", "", "", 0, true)]
-        [InlineData("F2C86E7F707793F5BF7ED35AADC82417|123-S|202612021600|1001|ADMIN|963696635|name|OTA", "123-S", "1001", "ADMIN", "963696635", "name", "OTA", "", "", 0, true)]
-        [InlineData("B257CBDAD17609FADC72C965F92E508F|333-S|202612021600||ADMIN", "333-S", "", "ADMIN", "", "", "TY", "", "", 0, true)]
-        [InlineData("85A054990B12F7CF7AA38F26FC9C7017|333-S|202612021600|source|ADMIN", "333-S", "source", "ADMIN", "", "", "TY", "source", "", 0, true)]
-        [InlineData("1B88AC569256672B372467D45CE15CE9|333-S|202612021600|source 676765sr6|ADMIN", "333-S", "source 676765sr6", "ADMIN", "", "", "TY", "source", "676765sr6", 0, true)]
-        [InlineData("4CF92236FBF83A2FC951FD8AE6194340|333-S|202612021600|source 6 676765sr6|ADMIN", "333-S", "source 6 676765sr6", "ADMIN", "", "", "TY", "source", "676765sr6", 6, true)]
-        [InlineData("A763C66DA3BEDE97C2F3A68FAB25AC1D|333-S|202612021600|source 40 676765sr6 another|ADMIN", "333-S", "source 40 676765sr6 another", "ADMIN", "", "", "TY", "source", "676765sr6", 40, true)]
-        public void Test_CheckTokenValidityAndExpiry(string token, string clientId, string userId, string permsCode, string mobileNo, string username, string platform, string tySource, string tySessionId, int tySourceVersion, bool expectedIsValid)
+        [InlineData("F2C86E7F707793F5BF7ED35AADC82417|123-S|202612021600|1001|ADMIN", "123-S", "1001", "ADMIN", "", "", "TY", "", "", 0)]
+        [InlineData("F2C86E7F707793F5BF7ED35AADC82417|123-S|202612021600|1001|ADMIN|963696635|name", "123-S", "1001", "ADMIN", "963696635", "name", "TY", "", "", 0)]
+        [InlineData("F2C86E7F707793F5BF7ED35AADC82417|123-S|202612021600|1001|ADMIN|963696635|name|OTA", "123-S", "1001", "ADMIN", "963696635", "name", "OTA", "", "", 0)]
+        [InlineData("B257CBDAD17609FADC72C965F92E508F|333-S|202612021600||ADMIN", "333-S", "", "ADMIN", "", "", "TY", "", "", 0)]
+        [InlineData("85A054990B12F7CF7AA38F26FC9C7017|333-S|202612021600|source|ADMIN", "333-S", "source", "ADMIN", "", "", "TY", "source", "", 0)]
+        [InlineData("1B88AC569256672B372467D45CE15CE9|333-S|202612021600|source 676765sr6|ADMIN", "333-S", "source 676765sr6", "ADMIN", "", "", "TY", "source", "676765sr6", 0)]
+        [InlineData("4CF92236FBF83A2FC951FD8AE6194340|333-S|202612021600|source 6 676765sr6|ADMIN", "333-S", "source 6 676765sr6", "ADMIN", "", "", "TY", "source", "676765sr6", 6)]
+        [InlineData("A763C66DA3BEDE97C2F3A68FAB25AC1D|333-S|202612021600|source 40 676765sr6 another|ADMIN", "333-S", "source 40 676765sr6 another", "ADMIN", "", "", "TY", "source", "676765sr6 another", 40)]
+        public void Test_CheckTokenValidityAndExpiry(string token, string clientId, string userId, string permsCode, string mobileNo, string username, string platform, string tySource, string tySessionId, int tySourceVersion)
         {
             // Arrange
-            DateTimeOffset fixedUtcNow = new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
-            FakeTimeProvider timeProvider = new FakeTimeProvider(fixedUtcNow);
-            DateTime expectedExpiry = fixedUtcNow.UtcDateTime
+            DateTime istDateTime = timeProvider.GetUtcNow().UtcDateTime
                 .AddHours(5)
-                .AddMinutes(30)
                 .AddMinutes(30);
+
+            DateTime expectedExpiry = istDateTime.AddMinutes(30);
 
             // Act
             var result = AccessToken.check(token, secret, timeProvider);
@@ -133,13 +117,10 @@ namespace Common.Tests.Token
         [InlineData("F2C86E7F707793F5BF7ED35AADC82417|123-S", "Invalid Access Token")]
         [InlineData("F2C86E7F707793F5BF7ED35AADC82417|123-S|202612021600|1001", "Invalid Access Token")]
         [InlineData("F2C86E7F707793F5BF7ED35AADC82417|123-S|202610021600|1001|ADMIN", "Invalid Access Token")]
+        [InlineData("F2C86E7F707793F5BF7ED35AADC82417|123-S|invalid|1001|ADMIN", "Invalid Access Token Expiry")]
         [InlineData("CB3DFD2481F464F48CB6FC46122BEB49|123-S|202610021600|1001|ADMIN", "Access Token Expired")]
-        public void Test_TokenLength(string token, string expectedMessage)
+        public void Test_CheckInvalidTokens(string token, string expectedMessage)
         {
-            // Arrange
-            DateTimeOffset fixedUtcNow = new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
-            FakeTimeProvider timeProvider = new FakeTimeProvider(fixedUtcNow);
-
             // Act
             var exception = Assert.Throws<Exception>(() =>
             {
@@ -150,14 +131,13 @@ namespace Common.Tests.Token
             Assert.Equal(expectedMessage, exception.Message);
         }
 
-
         private sealed class FakeTimeProvider : TimeProvider
         {
-            private readonly DateTimeOffset utcNow = new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
+            private readonly DateTimeOffset utcNow;
 
-            public FakeTimeProvider(DateTimeOffset utcNow)
+            public FakeTimeProvider()
             {
-                this.utcNow = utcNow;
+                this.utcNow = new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
             }
 
             public override DateTimeOffset GetUtcNow()
