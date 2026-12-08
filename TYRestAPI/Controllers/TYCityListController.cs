@@ -1,4 +1,5 @@
 ﻿
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TYRestAPI.Entities;
 using TYRestAPI.Services;
@@ -6,7 +7,7 @@ using TYRestAPI.Services;
 namespace TYRestAPI.Controllers
 {
     [Route("api/CityList")]
-
+    [Authorize]
     public class TYCityListController : TYControllerBase
     {
         private readonly TYCityService tYCityService;

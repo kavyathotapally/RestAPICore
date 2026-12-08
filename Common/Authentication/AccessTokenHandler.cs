@@ -27,19 +27,17 @@ namespace Common.Authentication
 
             if (string.IsNullOrEmpty(token))
             {
-                return Task.FromResult(
-                    AuthenticateResult.NoResult());
+                return Task.FromResult( AuthenticateResult.NoResult());
             }
 
             try
             {
-               
-                var accessToken = AccessToken.check(token, tokenOptions.TokenSecret );
+
+                var accessToken = AccessToken.check( token, tokenOptions.TokenSecret);
 
                 if (accessToken == null)
                 {
-                    return Task.FromResult(
-                        AuthenticateResult.Fail("Invalid or expired token"));
+                    return Task.FromResult( AuthenticateResult.Fail("Invalid or expired token"));
                 }
 
                 var claims = new[]
@@ -53,8 +51,7 @@ namespace Common.Authentication
 
                 var ticket = new AuthenticationTicket(principal, Scheme.Name);
 
-                return Task.FromResult(
-                    AuthenticateResult.Success(ticket));
+                return Task.FromResult( AuthenticateResult.Success(ticket));
             }
             catch
             {

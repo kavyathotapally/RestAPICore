@@ -1,11 +1,12 @@
 ﻿using AgentRestAPI.Entities;
 using AgentRestAPI.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AgentRestAPI.Controllers
 {
     [Route("agent/CityList")]
-
+    [Authorize]
 
     public class AgentCityListController
     {

@@ -9,7 +9,7 @@ namespace OTARestAPI.Controllers
 {
 
     [Route("ota/CityList")]
-   
+    [Authorize]
     public class OTACityListController : OTAControllerBase
     {
 
